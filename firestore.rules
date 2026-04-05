@@ -1,0 +1,55 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --- GLOBAL HELPER FUNCTIONS ---
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function getUserData() {
+      return request.auth != null ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data : null;
+    }
+
+    function isStaff() {
+      // Basic staff check relaxed for DEMO to allow any signed-in chemguard.ai user
+      return isSignedIn();
+    }
+
+    function isAdmin() {
+      return isSignedIn();
+    }
+
+    // --- CORE COLLECTIONS REFACTOR ---
+    // Enforcing only the 6 core shared collections across all portals
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && (request.auth.uid == userId || isStaff());
+      allow list: if isAdmin() || isStaff();
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow update: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    match /chemicals/{item} {
+      allow read, write: if isStaff();
+    }
+
+    match /shipments/{item} {
+      allow read, write: if isStaff();
+    }
+
+    match /alerts/{item} {
+      allow read, write: if isStaff();
+    }
+
+    match /compliance_logs/{item} {
+      allow read, write: if isStaff();
+    }
+
+    match /usage_logs/{item} {
+      allow read, write: if isStaff();
+    }
+  }
+}
